@@ -1,0 +1,26 @@
+﻿node_modules/
+.env
+.env.*
+!.env.example
+
+# Local runtime data / caches
+database.sqlite
+database.sqlite-shm
+database.sqlite-wal
+database.json
+database.json.*
+zalo_config.json
+.agent.pid
+*.log
+
+# Generated content
+videos/
+temp/
+assets/
+docs/
+data/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.tmp

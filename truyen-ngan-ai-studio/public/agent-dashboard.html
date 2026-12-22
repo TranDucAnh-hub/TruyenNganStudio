@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Agent Dashboard — TruyenNganStudio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+  h1 { margin-top: 0; font-size: 24px; }
+  .card { background: #1e293b; padding: 16px 20px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #334155; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .btn { background: #3b82f6; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  .btn:hover { background: #2563eb; }
+  .btn.secondary { background: #475569; }
+  .btn.secondary:hover { background: #334155; }
+  pre { background: #0b1120; padding: 12px; border-radius: 8px; overflow: auto; font-size: 13px; line-height: 1.5; border: 1px solid #334155; max-height: 400px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid #334155; padding: 8px; text-align: left; font-size: 14px; }
+  th { background: #334155; }
+  video { max-width: 100%; height: auto; border-radius: 8px; background: #000; border: 1px solid #334155; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; background: #10b981; color: #fff; }
+  .badge.fail { background: #ef4444; }
+  .badge.pending { background: #f59e0b; }
+  .muted { color: #94a3b8; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>🤖 Agent Dashboard — Truyện Ngắn AI Studio</h1>
+
+<div class="card">
+  <div class="row">
+    <h3>Trạng thái Agent</h3>
+    <button class="btn" onclick="refresh()">🔄 Làm mới</button>
+  </div>
+  <pre id="status">Đang tải trạng thái...</pre>
+</div>
+
+<div class="card">
+  <h3>Video đã render (Full HD MP4)</h3>
+  <div id="videoList">Đang tải...</div>
+</div>
+
+<script>
+async function refresh() {
+  try {
+    const res = await fetch('/api/agent/status');
+    const json = await res.json();
+    document.getElementById('status').textContent = JSON.stringify(json, null, 2);
+
+    const videos = json.videos || [];
+    if (videos.length === 0) {
+      document.getElementById('videoList').innerHTML = '<p class="muted">Chưa có video nào. Agent đang chờ...</p>';
+      return;
+    }
+
+    const html = videos.map(v => {
+      const mb = (v.size / 1024 / 1024).toFixed(2);
+      return `
+      <div style="margin: 10px 0; border: 1px solid #334155; padding: 12px; border-radius: 10px; background: #0f172a;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <div>
+            <strong style="color: #60a5fa;">${v.name}</strong>
+            <span class="badge">${mb} MB</span>
+            <span class="muted" style="margin-left: 8px;">${new Date(v.createdAt).toLocaleString('vi-VN')}</span>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <a href="${v.downloadUrl}" class="btn">⬇️ Tải MP4</a>
+          </div>
+        </div>
+        <video controls src="${v.url}"></video>
+      </div>
+      `;
+    }).join('');
+    document.getElementById('videoList').innerHTML = html;
+  } catch (e) {
+    document.getElementById('status').textContent = 'Lỗi tải trạng thái: ' + e.message;
+  }
+}
+
+setInterval(refresh, 10000);
+refresh();
+</script>
+</body>
+</html>

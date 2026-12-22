@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ thống Quản lý Viết Truyện Ngắn</title>
+  <link rel="icon" href="data:," />
+
+  <!-- Kết nối file CSS riêng -->
+  <link rel="stylesheet" href="./style.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="magicIntroOverlay" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <div class="intro-city-art" aria-hidden="true"></div>
+    <div class="magic-aurora"></div>
+    <div class="magic-intro-content">
+      <div class="finance-intro-brand">
+        <span class="finance-crest"><span class="finance-crest-dot"></span> STUDIO · 01</span>
+        <h1 id="introTitle" class="finance-intro-title">Truyện Ngắn AI Studio</h1>
+        <p class="intro-subtitle">Không gian sáng tác và sản xuất truyện</p>
+      </div>
+      <div id="magicLampStage"><div class="lamp-halo"></div>
+        <canvas id="magicLamp3DCanvas" aria-label="Đèn bàn 3D, kéo dây để bật đèn"></canvas>
+      </div>
+      <div class="finance-pull-panel">
+        <p>Kéo dây đèn hoặc nhấn nút để vào studio</p>
+        <button id="magicIntroSkipBtn" type="button" onclick="window.triggerMagicLampTransition(false)">Bật đèn · Vào studio</button>
+      </div>
+    </div>
+    <div class="intro-edition">HÀ NỘI &nbsp; / &nbsp; STUDIO TRUYỆN NGẮN</div>
+  </div>
+  <header id="studioHeader">
+    <div class="studio-wordmark"><span class="studio-mark" aria-hidden="true">S</span><span>Truyện Ngắn <small>STUDIO</small></span></div>
+    <div class="studio-header-actions">
+      <time id="realClock" aria-label="Thời gian thực"></time>
+      <button type="button" onclick="toggleCCTVPanel()">CCTV</button>
+      <button type="button" class="studio-ceo" onclick="openCEOPortal()">CEO</button>
+    </div>
+  </header>
+  <!-- HEADER THU GỌN DẠNG NÚT BẤM + KHAY MỞ RỘNG LIQUID GLASS -->
+  <div id="headerShell" class="is-collapsed">
+    <div id="headerCompactDock" class="liquid-glass">
+      <button id="headerToggleBtn" class="btn active" onclick="toggleHeaderCollapsed()" title="Mở rộng / Thu gọn thanh công cụ Header">
+        <span class="badge-mini">STUDIO</span>
+        <span id="headerMiniClock">☀️ 08:24</span>
+        <span id="headerMiniFps" style="color:#4ade80;font-weight:700;">60 FPS</span>
+        <span id="headerToggleArrow">☰ Mở bảng ▾</span>
+      </button>
+      <button class="btn btn-ceo btn-compact-ceo" onclick="openCEOPortal()" title="Mở Cổng quản trị CEO">
+        🔐 CEO <span class="badge-count" id="notifBadgeMini">0</span>
+      </button>
+    </div>
+
+    <div id="topbar" class="liquid-glass">
+      <div class="brand">
+        <div class="badge">3D</div>
+        <div>
+          <h1>HỆ THỐNG VIẾT TRUYỆN STUDIO</h1>
+          <small>CEO Trần Đức Anh • Tự chủ Agent • 3 Tầng • Bãi xe Mặt đất • Hội trường Lớn</small>
+        </div>
+      </div>
+      <div class="actions" aria-label="Điều khiển mô phỏng">
+        <div class="toolbar-group" aria-label="Trạng thái và thời gian">
+          <span class="world-pill" id="worldStatus" onclick="cycleWeatherMode()" title="Chuyển thời tiết tự động hoặc cố định">☀️ 08:30 • Nắng đẹp • Làm việc</span>
+          <button class="btn active" id="autoBtn" onclick="toggleAutoSim()">⚡ Tự động</button>
+          <button class="btn" onclick="document.getElementById('environmentSettings').showModal()">🌦️ Môi trường</button>
+          <button class="btn" id="timeBtn" onclick="toggleDayNight()">☀️ Ngày</button>
+          <button class="btn active" id="soundBtn" onclick="toggleCitySound()">🔊 Âm thanh: BẬT</button>
+        </div>
+        <div class="toolbar-group" aria-label="Hiển thị và camera">
+          <button class="btn active" id="f2Btn" onclick="toggleFloor2()">🏢 Tầng 2: HIỆN</button>
+          <button class="btn" id="bubbleBtn" onclick="toggleBubbles()">💬 Thoại</button>
+          <button class="btn" id="cctvBtn" onclick="toggleCCTVPanel()">📹 CCTV</button>
+          <button class="btn active" id="otBtn" onclick="toggleOvertimeMode()" title="Bật/tắt chế độ tăng ca buổi tối">💼 Tăng ca tối: BẬT</button>
+        </div>
+        <div class="toolbar-group toolbar-group-admin" aria-label="Quản trị">
+          <button class="btn btn-ceo" onclick="openCEOPortal()">🔐 CEO <span class="badge-count" id="notifBadge">0</span></button>
+          <button class="win-close-btn" onclick="toggleHeaderCollapsed(true)" title="Thu gọn thanh công cụ">▲</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NÚT MỞ NHANH BẢNG ĐIỀU PHỐI KHI THU GỌN -->
+  <button id="panelLauncher" class="glass-pill-launcher" onclick="toggleControlPanel(true)" title="Mở cửa sổ điều phối">
+    <span>📡</span> Điều phối 3D
+  </button>
+
+  <!-- BẢNG ĐIỀU PHỐI TÀI LIỆU, ĐI BỘ GIAO BẢN THẢO & HỘI THOẠI (TRÁI) -->
+  <div id="transferPanel" class="liquid-glass is-open">
+    <div class="panel-head">
+      <h3>📡 ĐIỀU PHỐI &amp; HỘI THOẠI</h3>
+      <button class="win-close-btn" onclick="toggleControlPanel(false)" title="Thu gọn cửa sổ">✕</button>
+    </div>
+    <div class="mini-kpis">
+      <div class="mk-box"><span>Làm việc</span><strong id="stWorking" style="color:#4ade80">0</strong></div>
+      <div class="mk-box"><span>Nghỉ / Phạt</span><strong id="stOther" style="color:#fbbf24">0</strong></div>
+      <div class="mk-box"><span>Đã đăng</span><strong id="stPublished" style="color:#38bdf8">0</strong></div>
+      <div class="mk-box"><span>Kỷ luật</span><strong id="stPenalties" style="color:#f87171">0</strong></div>
+    </div>
+
+    <div class="field">
+      <label>Người gửi / Người nói</label>
+      <select id="selFrom"></select>
+    </div>
+    <div class="field">
+      <label>Người nhận / Người trò chuyện cùng</label>
+      <select id="selTo"></select>
+    </div>
+    <div class="field">
+      <label>Tên tài liệu / Câu thoại</label>
+      <input id="docName" value="BanThao_TruyenNgan_v2.docx" />
+    </div>
+    <div class="btn-row">
+      <button class="btn active" onclick="manualSendPC()">💻 Gửi qua PC</button>
+      <button class="btn btn-amber" onclick="manualWalkDeliver()">🚶 Đi giao &amp; Nói</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-pink" onclick="manualDialogue()">🗣️ Trò chuyện lời nói</button>
+    </div>
+
+    <div class="phys-box">
+      <div class="phys-head">
+        <span>⚙️ VẬT LÝ 3D</span>
+        <span id="physStats">g: 9.81 • 6 vật • 60 FPS</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="spawnPhysicsProp()" title="Thả bóng hoặc hộp vật lý rơi theo trọng lực và nảy">⚽ Thả vật thể</button>
+        <button class="btn btn-amber" onclick="triggerWindGust()" title="Kích hoạt xung lực gió thổi cây, cờ và vật thể">💨 Thổi gió</button>
+      </div>
+    </div>
+
+    <div id="logBox"></div>
+  </div>
+
+  <!-- THẺ THÔNG TIN NHÂN VIÊN KHI CLICK (PHẢI) -->
+  <div id="empCard" class="liquid-glass">
+    <div class="emp-card-head">
+      <div>
+        <h2 id="cName">Tên nhân sự</h2>
+        <div class="sub" id="cSub">Chức vụ • Phòng ban</div>
+      </div>
+      <button class="win-close-btn" onclick="closeEmpCard()" title="Đóng thẻ">✕</button>
+    </div>
+    <div class="emp-meta">
+      <span class="pill" id="cStatus">Trạng thái</span>
+      <span class="pill" id="cKPI">KPI: 100</span>
+      <span class="pill" id="cViol">Lỗi: 0</span>
+    </div>
+    <div class="emp-shift-box">
+      <div class="shift-row"><span id="cShift">🕒 Ca làm: Tại công ty</span><span id="cTasksDone">✅ 0 việc</span></div>
+      <div class="prog-track"><div class="prog-fill" id="cProgressBar" style="width:45%"></div></div>
+    </div>
+    <div class="skill-label">KỸ NĂNG CHUYÊN MÔN:</div>
+    <div class="skill-list" id="cSkills"></div>
+    <div class="info" id="cInfo">Hoạt động...</div>
+
+    <input id="customSpeechInput" placeholder="Nhập lời nói (nhân vật/đồng nghiệp sẽ đáp lại)..." onkeydown="if(event.key==='Enter') sendCustomSpeech()" />
+    <div class="btn-row">
+      <button class="btn active" onclick="sendCustomSpeech()">🗣️ Nói &amp; Tương tác</button>
+      <button class="btn" onclick="requestDirectReport()">📩 Báo cáo CEO</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn" onclick="sendEmployeeToBreak()">☕ Giải lao</button>
+      <button class="btn btn-amber" onclick="rewardFromCard()">⭐ Khen +5 KPI</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-danger" onclick="quickPunishFromCard()">⚖️ Xử phạt</button>
+    </div>
+  </div>
+
+  <!-- BẢNG GIÁM SÁT CAMERA AN NINH (CCTV) TOÀN CÔNG TY & TẦNG HẦM -->
+  <div id="cctvPanel" class="liquid-glass">
+    <div class="panel-head">
+      <h3>📹 HỆ THỐNG CAMERA CCTV</h3>
+      <button class="win-close-btn" onclick="toggleCCTVPanel(false)" title="Đóng">✕</button>
+    </div>
+    <div style="font-size:11.5px;color:#94a3b8;margin-bottom:8px;">
+      Chọn mắt camera gắn tường để quan sát toàn cảnh phòng, hành lang &amp; bãi xe mặt đất:
+    </div>
+    <div id="cctvCamList" class="cctv-grid"></div>
+    <div class="btn-row" style="margin-top:8px;">
+      <button class="btn btn-amber" onclick="exitCCTVView()">🎥 Thoát góc nhìn CCTV</button>
+    </div>
+  </div>
+
+  <!-- HUD CAMERA AN NINH KHI ĐANG XEM QUA MẮT CCTV -->
+  <div id="cctvHud">
+    <span class="cctv-rec">● REC</span>
+    <span id="cctvHudLabel">CAM-01 • Sảnh Lễ tân</span>
+    <span id="cctvHudTime">10:00:00</span>
+    <button class="btn" style="padding:3px 9px;font-size:11px;" onclick="exitCCTVView()">✕ Thoát</button>
+  </div>
+
+<!-- NÚT GÓC NHÌN THU GỌN Ở GÓC DƯỚI PHẢI -->
+<div id="camDock">
+  <div id="camBar" class="liquid-glass">
+    <button class="btn active" onclick="setCam('overview', this)">Toàn cảnh</button>
+    <button class="btn" onclick="setCam('city', this)">🏙️ Hà Đông • Phố Xốm</button>
+    <button class="btn" onclick="setCam('downtown', this)">🌉 Kênh Phú Lãm</button>
+    <span class="bar-divider"></span>
+    <button class="btn btn-floor" id="camFloor1Btn" onclick="setCam('floor1', this)">🧱 Tầng 1</button>
+    <button class="btn btn-floor" id="camFloor2Btn" onclick="setCam('floor2', this)">🧱 Tầng 2</button>
+    <button class="btn btn-floor" id="camFloor3Btn" onclick="setCam('floor3', this)">🧱 Tầng 3</button>
+    <button class="btn btn-floor" id="camFloorCeoBtn" onclick="setCam('ceo', this)">👔 Phòng TGĐ</button>
+    <button class="btn btn-reset" id="resetBuildingBtn" onclick="resetBuildingView()" title="Khôi phục nguyên trạng toàn bộ tòa nhà">🏛️ Reset công trình</button>
+    <span class="bar-divider"></span>
+    <button class="btn" onclick="setCam('security', this)">🛡️ Bảo vệ</button>
+    <button class="btn" onclick="setCam('parking', this)">🚗 Bãi xe</button>
+    <button class="btn" onclick="setCam('backyard', this)">🌿 Sân sau</button>
+    <button class="btn" onclick="setCam('hall', this)">🏛️ Hội trường</button>
+    <button class="btn" onclick="setCam('metro', this)">🚇 Ga Văn Khê</button>
+  </div>
+
+  <button id="camToggleBtn" class="liquid-glass" onclick="toggleCamDock()" title="Mở / Thu gọn góc nhìn Camera">
+    🎥 Góc nhìn <span id="camToggleArrow">▲</span>
+  </button>
+</div>
+
+  <!-- HỆ THỐNG QUẢN TRỊ CẤP CAO CEO -->
+  <div id="ceoOverlay">
+    <div id="ceoModal" class="liquid-glass">
+      <div class="modal-head">
+        <div>
+          <h2>🔐 HỆ THỐNG QUẢN TRỊ CẤP CAO – TỔNG GIÁM ĐỐC TRẦN ĐỨC ANH</h2>
+          <small>Quản lý Viết Truyện Ngắn • Duyệt xuất bản MXH • Giám sát 26 nhân sự &amp; Xử phạt 5 cấp độ</small>
+        </div>
+        <button class="btn" onclick="closeCEOPortal()">✕ Đóng</button>
+      </div>
+
+      <!-- BƯỚC 1: ĐĂNG NHẬP MÃ BẢO MẬT -->
+      <div id="ceoLogin">
+        <h3 style="color:#fbbf24; margin-bottom:6px;">XÁC THỰC MÃ BẢO MẬT CẤP CAO</h3>
+        <p style="font-size:12.5px; color:#94a3b8;">Chỉ Tổng Giám đốc <b>Trần Đức Anh</b> có quyền truy cập hệ thống quản trị &amp; duyệt đăng truyện.</p>
+        <input type="password" id="pinInput" placeholder="Nhập mã bảo mật..." onkeydown="if(event.key==='Enter') verifyCEO()" />
+        <div id="loginErr"></div>
+        <button class="btn btn-ceo" style="padding:9px 24px;" onclick="verifyCEO()">Mở khóa Hệ thống</button>
+      </div>
+
+      <!-- BƯỚC 2: DASHBOARD ĐIỀU HÀNH -->
+      <div id="ceoDashboard">
+        <div class="ceo-tabs">
+          <button class="ceo-tab active" onclick="switchCEOTab('workflow', this)">📖 Kịch bản &amp; Duyệt Truyện</button>
+          <button class="ceo-tab" onclick="switchCEOTab('discipline', this)">⚖️ Kỷ luật &amp; Xử phạt (<span id="penCountTab">0</span>)</button>
+          <button class="ceo-tab" onclick="switchCEOTab('staff', this)">👥 Nhân sự &amp; KPI (26)</button>
+          <button class="ceo-tab" onclick="switchCEOTab('assign', this)">📌 Giao việc &amp; Đổi biển cổng</button>
+          <button class="ceo-tab" onclick="switchCEOTab('reports', this)">📨 Báo cáo (<span id="repCountTab">0</span>)</button>
+          <button class="ceo-tab" onclick="switchCEOTab('hiring', this)">📑 Tuyển dụng &amp; CV (<span id="cvCountTab">0</span>)</button>
+          <button class="ceo-tab" onclick="switchCEOTab('depts', this)">🏢 Phòng ban &amp; CCTV</button>
+          <button class="ceo-tab" id="tabBtnDatabase" onclick="switchCEOTab('database', this)">🗄️ Database Xuất bản (<span id="dbCountTab">0</span>)</button>
+        </div>
+
+        <div class="ceo-body">
+          <!-- TAB 1: KỊCH BẢN VIẾT TRUYỆN & DUYỆT 2 CẤP -->
+          <div id="pane-workflow" class="tab-pane active">
+            <div class="create-story-box">
+              <h4>✨ Khởi tạo Dự án Truyện ngắn Mới (Giao thẳng xuống Phòng Ý tưởng Tầng 2)</h4>
+              <div class="story-form-row">
+                <input id="newStoryTitle" placeholder="Nhập tên truyện ngắn (VD: Bức thư gửi năm 2035)..." />
+                <select id="newStoryGenre">
+                  <option value="Tâm lý – Giả tưởng">Tâm lý – Giả tưởng</option>
+                  <option value="Trinh thám – Bí ẩn">Trinh thám – Bí ẩn</option>
+                  <option value="Ngôn tình – Đời thường">Ngôn tình – Đời thường</option>
+                  <option value="Kinh dị nhẹ – Đêm khuya">Kinh dị nhẹ – Đêm khuya</option>
+                  <option value="Khoa học viễn tưởng AI">Khoa học viễn tưởng AI</option>
+                </select>
+                <button class="btn btn-ceo" onclick="createNewStory()">🚀 Tạo &amp; Giao Phòng Ý tưởng</button>
+              </div>
+            </div>
+
+            <div class="flow-legend">
+              <span><b>Quy trình:</b></span>
+              <span class="leg-step">1. Ý tưởng</span> →
+              <span class="leg-step">2. Sáng tác</span> →
+              <span class="leg-step">3. Biên tập/QA</span> →
+              <span class="leg-step">4. Media Video</span> →
+              <span class="leg-step deputy">5. Phó TGĐ Vũ Tuấn Minh duyệt</span> →
+              <span class="leg-step ceo">6. TGĐ Trần Đức Anh quyết định ĐĂNG / KHÔNG ĐĂNG</span>
+            </div>
+
+          <div class="kpi-strip" style="margin-bottom:12px;">
+            <div class="kpi-card">
+              <div><span>Tổng Doanh thu MXH</span><strong id="finRevenue" style="color:#4ade80">0 đ</strong></div>
+              <div class="kpi-dot" style="background:#4ade80"></div>
+            </div>
+            <div class="kpi-card">
+              <div><span>Tổng Lượt xem / Nghe</span><strong id="finViews" style="color:#38bdf8">0</strong></div>
+              <div class="kpi-dot" style="background:#38bdf8"></div>
+            </div>
+            <div class="kpi-card">
+              <div><span>Quỹ Nhuận bút Ê-kíp</span><strong id="finRoyalties" style="color:#fbbf24">0 đ</strong></div>
+              <div class="kpi-dot" style="background:#fbbf24"></div>
+            </div>
+            <div class="kpi-card">
+              <div><span>Tự động Vận hành</span><strong id="autoWorkerStatus" style="color:#a855f7">ĐANG BẬT</strong></div>
+              <div class="kpi-dot" style="background:#a855f7"></div>
+            </div>
+          </div>
+
+            <div id="storyList"></div>
+          </div>
+
+          <!-- TAB 2: KỶ LUẬT & TRỪNG PHẠT 5 CẤP ĐỘ -->
+          <div id="pane-discipline" class="tab-pane">
+            <div class="penalty-scale">
+              <div class="scale-card lv1">
+                <div class="lv-badge">CẤP 1 • NHẸ</div>
+                <b>Nhắc nhở nội bộ</b>
+                <p>Trễ bàn giao &lt;30 phút, thiếu checklist.<br><i>Phạt: -5 KPI, ghi nhận hồ sơ.</i></p>
+              </div>
+              <div class="scale-card lv2">
+                <div class="lv-badge">CẤP 2 • TRUNG BÌNH</div>
+                <b>Cảnh cáo &amp; Trừ nhuận bút</b>
+                <p>Trễ deadline &gt;2 giờ, sai chính tả nặng.<br><i>Phạt: -15 KPI, trừ 20% nhuận bút.</i></p>
+              </div>
+              <div class="scale-card lv3">
+                <div class="lv-badge">CẤP 3 • NẶNG</div>
+                <b>Cắt thưởng &amp; Cắm cờ cảnh báo</b>
+                <p>Bị Phó TGĐ trả sửa &gt;2 lần, thiếu hợp tác.<br><i>Phạt: -30 KPI, cắt 50% thưởng tháng.</i></p>
+              </div>
+              <div class="scale-card lv4">
+                <div class="lv-badge">CẤP 4 • RẤT NẶNG</div>
+                <b>Đình chỉ tạm thời &amp; Hạ bậc</b>
+                <p>Đạo văn, vi phạm bản quyền, bỏ vị trí trực.<br><i>Phạt: -50 KPI, đình chỉ 7 ngày.</i></p>
+              </div>
+              <div class="scale-card lv5">
+                <div class="lv-badge">CẤP 5 • ĐẶC BIỆT NGHIÊM TRỌNG</div>
+                <b>Sa thải &amp; Khóa hệ thống</b>
+                <p>Lộ bản thảo mật, tái phạm &ge;4 lần.<br><i>Phạt: KPI = 0, sa thải vĩnh viễn.</i></p>
+              </div>
+            </div>
+
+            <div class="punish-panel">
+              <h4>⚖️ Ban hành Quyết định Xử phạt Kỷ luật (Ký duyệt bởi TGĐ Trần Đức Anh)</h4>
+              <div class="form-grid">
+                <div class="field">
+                  <label>Chọn Nhân sự vi phạm</label>
+                  <select id="penEmp" onchange="previewPenaltyEscalation()"></select>
+                </div>
+                <div class="field">
+                  <label>Cấp độ Vi phạm (Tự tăng nặng nếu tái phạm)</label>
+                  <select id="penLevel">
+                    <option value="1">Cấp 1 (Nhẹ) – Nhắc nhở nội bộ (-5 KPI)</option>
+                    <option value="2">Cấp 2 (Trung bình) – Cảnh cáo &amp; Trừ 20% nhuận bút (-15 KPI)</option>
+                    <option value="3">Cấp 3 (Nặng) – Cắt 50% thưởng &amp; Cắm cờ cảnh báo (-30 KPI)</option>
+                    <option value="4">Cấp 4 (Rất nặng) – Đình chỉ tạm thời &amp; Cắt 100% nhuận bút (-50 KPI)</option>
+                    <option value="5">Cấp 5 (Đặc biệt nghiêm trọng) – Sa thải &amp; Khóa tài khoản (KPI = 0)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="escalationHint" class="escalation-hint"></div>
+              <div class="field" style="margin-bottom:12px;">
+                <label>Mô tả hành vi vi phạm cụ thể</label>
+                <input id="penReason" placeholder="VD: Chậm bàn giao bản thảo truyện TN-2026-08 gây ảnh hưởng tiến độ Phòng Media..." />
+              </div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn btn-danger" style="padding:9px 18px;" onclick="executePenalty()">🔨 Thi hành Kỷ luật &amp; Thông báo</button>
+                <button class="btn" onclick="pardonSelectedEmployee()">🕊️ Ân xá / Khôi phục làm việc</button>
+              </div>
+            </div>
+
+            <h4 style="color:#f8fafc; font-size:13px; margin: 16px 0 8px;">📜 Sổ theo dõi Kỷ luật Toàn công ty</h4>
+            <div id="penaltyFeed"></div>
+          </div>
+
+          <!-- TAB 3: NHÂN SỰ & KPI -->
+          <div id="pane-staff" class="tab-pane">
+            <div class="kpi-strip">
+              <div class="kpi-card">
+                <div><span>Tổng nhân sự</span><strong id="kpiTotal" style="color:#f8fafc">26</strong></div>
+                <div class="kpi-dot" style="background:#94a3b8"></div>
+              </div>
+              <div class="kpi-card">
+                <div><span>Đang làm việc</span><strong id="kpiWorking" style="color:#4ade80">0</strong></div>
+                <div class="kpi-dot" style="background:#4ade80"></div>
+              </div>
+              <div class="kpi-card">
+                <div><span>Cảnh cáo / Đình chỉ</span><strong id="kpiPenalized" style="color:#f87171">0</strong></div>
+                <div class="kpi-dot" style="background:#f87171"></div>
+              </div>
+              <div class="kpi-card">
+                <div><span>Đang nghỉ / Bảo vệ</span><strong id="kpiBreak" style="color:#fbbf24">0</strong></div>
+                <div class="kpi-dot" style="background:#fbbf24"></div>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <input id="staffSearch" placeholder="🔍 Tìm theo tên nhân viên, chức vụ hoặc kỹ năng..." oninput="renderStaffTable()" />
+              <select id="filterDept" onchange="renderStaffTable()">
+                <option value="all">Tất cả Phòng ban (12)</option>
+              </select>
+              <select id="filterStatus" onchange="renderStaffTable()">
+                <option value="all">Tất cả Trạng thái</option>
+                <option value="working">Đang làm việc</option>
+                <option value="break">Đang nghỉ</option>
+                <option value="warned">Bị cảnh cáo</option>
+                <option value="suspended">Đình chỉ</option>
+                <option value="fired">Đã sa thải</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:19%">Nhân sự</th>
+                    <th style="width:22%">Chức vụ &amp; Phòng ban</th>
+                    <th style="width:27%">Kỹ năng chuyên môn</th>
+                    <th style="width:8%">KPI</th>
+                    <th style="width:11%">Trạng thái</th>
+                    <th style="width:13%">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="staffTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TAB 4: GIAO VIỆC & ĐỔI TÊN BIỂN CỔNG -->
+          <div id="pane-assign" class="tab-pane">
+            <div class="create-story-box" style="margin-bottom:16px;">
+              <h4>🏛️ Tùy chỉnh Biển hiệu Cổng chính Tập đoàn (Cập nhật trực tiếp trên mô hình 3D)</h4>
+              <div class="story-form-row">
+                <input id="gateTitleInput" value="  HỆ THỐNG QUẢN LÝ VIẾT TRUYỆN NGẮN   " />
+                <button class="btn active" onclick="applyGateTitle()">✏️ Cập nhật Chữ trên Cổng 3D</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label>Chọn Phòng ban nhận lệnh</label>
+                <select id="assignDept" onchange="populateDeptEmployees()"></select>
+              </div>
+              <div class="field">
+                <label>Chỉ định Nhân sự (hoặc Toàn phòng ban)</label>
+                <select id="assignEmp"></select>
+              </div>
+              <div class="field">
+                <label>Mức độ ưu tiên</label>
+                <select id="assignPriority">
+                  <option value="normal">Bình thường</option>
+                  <option value="high">Ưu tiên cao</option>
+                  <option value="urgent">Khẩn cấp (Báo cáo ngay)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Hình thức giao việc</label>
+                <select id="assignMode">
+                  <option value="pc">💻 Gửi tài liệu qua Máy tính (Vẽ đường nối 3D)</option>
+                  <option value="walk">🚶 Cử nhân sự đi bộ giao tận phòng</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:12px;">
+              <label>Nội dung công việc giao từ Tổng Giám đốc Trần Đức Anh</label>
+              <textarea id="assignText" rows="3" placeholder="Ví dụ: Rà soát lại kịch bản truyện ngắn số 08 và gửi báo cáo lên tầng 2..."></textarea>
+            </div>
+            <button class="btn btn-ceo" style="padding:10px 20px;" onclick="dispatchCEOTask()">🚀 Phát lệnh Giao việc</button>
+          </div>
+
+          <!-- TAB 5: BÁO CÁO & THÔNG BÁO -->
+          <div id="pane-reports" class="tab-pane">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+              <span style="font-size:12px; color:#94a3b8;">Nhật ký báo cáo bàn giao, kiểm duyệt, xuất bản và kỷ luật từ toàn bộ hệ thống.</span>
+              <button class="btn" onclick="triggerAllDepartmentBriefing()">📡 Yêu cầu tất cả Phòng ban báo cáo tiến độ</button>
+            </div>
+            <div style="background:rgba(15,23,42,0.65);border:1px solid rgba(14,165,233,0.32);border-radius:12px;padding:12px;margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                <b style="color:#0ea5e9;font-size:13px;">🤖 Gửi Báo cáo cuối ngày qua Telegram Bot</b>
+                <label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                  <input type="checkbox" id="ceoAutoZalo" /> Tự động gửi cuối ngày (17:30 giờ thực tế hằng ngày)
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:8px;">
+                <input id="ceoZaloBotToken" type="password" autocomplete="new-password" placeholder="Token Telegram mới, nếu cần đổi" style="padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:#0f172a;color:#f8fafc;font-size:12px;" />
+                <input id="ceoZaloTokenPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Mã 4 số khi đổi token" />
+          <input id="ceoZaloChatId" placeholder="Chat ID (nhắn 1 tin cho Bot rồi bấm Tự lấy Chat ID)" style="padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:#0f172a;color:#f8fafc;font-size:12px;" />
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button class="btn" onclick="fetchZaloBotChatId()">🔍 Tự lấy Chat ID</button>
+                <button class="btn" onclick="saveZaloReportConfig()">💾 Lưu cấu hình Bot</button>
+                <button class="btn" style="background:#0284c7;color:#fff;border-color:#38bdf8;" onclick="sendDailyReportZalo(false)">💬 Gửi báo cáo Telegram ngay</button>
+                <span id="zaloSendStatus" style="font-size:12px;color:#94a3b8;"></span>
+              </div>
+            </div>
+            <div id="reportFeed"></div>
+          </div>
+
+          <!-- TAB 6: QUẢN LÝ 12 PHÒNG BAN -->
+                    <!-- TAB MỚI: TUYỂN DỤNG & XÉT DUYỆT CV ỨNG VIÊN -->
+          <div id="pane-hiring" class="tab-pane">
+            <div class="create-story-box" style="margin-bottom:12px;">
+              <h4>📑 Hệ thống Xét duyệt CV &amp; Tuyển dụng Nhân sự Tự động (HR Agent Vũ Hải Yến)</h4>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                <button class="btn active" id="autoHireBtn" onclick="toggleAutoHireCV()">⚡ Tự động duyệt CV: BẬT</button>
+                <button class="btn btn-ceo" onclick="generateNewCVApplicant(true)">📨 Nhận thêm hồ sơ CV mới</button>
+                <span style="font-size:12px;color:#94a3b8;" id="hiringCapacityInfo">Mỗi phòng làm việc có 7 bàn sẵn sàng tiếp nhận nhân sự mới.</span>
+              </div>
+            </div>
+            <div id="cvList"></div>
+          </div>
+
+          <div id="pane-depts" class="tab-pane">
+            <div class="dept-grid" id="deptCards"></div>
+          </div>
+
+          <!-- TAB 8: DATABASE XUẤT BẢN CHÍNH THỨC -->
+          <div id="pane-database" class="tab-pane">
+            <div class="db-header-bar">
+              <div>
+                <h4>🗄️ Database Xuất bản Chính thức (Lưu trữ vĩnh viễn)</h4>
+                <p>Toàn bộ truyện ngắn đã được Tổng Giám đốc Trần Đức Anh phê duyệt đăng — lưu kèm ngày sản xuất, thời gian sản xuất, ngày xuất bản, nền tảng và file PDF (/docs).</p>
+              </div>
+              <div class="db-header-actions">
+                <button class="btn active" id="refreshDatabaseBtn" onclick="window.refreshOfficialDatabase && window.refreshOfficialDatabase()">🔄 Làm mới Database</button>
+              </div>
+            </div>
+            <div id="databaseList" class="db-list">
+              <div class="db-empty">Chưa có truyện nào được xuất bản vào Database chính thức.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ĐỌC BẢN THẢO TRUYỆN NGẮN & PHÁT VIDEO -->
+<div id="storyReaderOverlay">
+  <div id="storyReaderModal" class="liquid-glass">
+    <div class="modal-head">
+      <div>
+        <h2 id="readerTitle">🎬 Bản thảo &amp; Video Truyện ngắn</h2>
+        <small id="readerMeta">Thể loại • Điểm QA</small>
+      </div>
+      <button class="btn" onclick="closeStoryReader()">✕ Đóng</button>
+    </div>
+    <div class="reader-body reader-theater-layout">
+      <div class="reader-col-script">
+        <div class="reader-section">
+          <h4>1. Đề cương &amp; Tuyến Nhân vật (Phòng Ý tưởng)</h4>
+          <div id="readerOutline" class="reader-box"></div>
+        </div>
+        <div class="reader-section" style="flex:1;display:flex;flex-direction:column;">
+          <h4>2. Bản thảo Kịch bản Chi tiết (Phòng Sáng tác)</h4>
+          <textarea id="readerDraftInput" rows="13" style="flex:1;min-height:240px;"></textarea>
+        </div>
+        <div class="reader-grid">
+          <div class="reader-section">
+            <h4>3. Kiểm định Biên tập &amp; QA</h4>
+            <div id="readerQA" class="reader-box"></div>
+          </div>
+          <div class="reader-section">
+            <h4>4. Ghi chú Đạo diễn &amp; Âm thanh</h4>
+            <div id="readerMedia" class="reader-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="reader-col-theater">
+        <div id="readerVideoBox" class="theater-panel">
+<div id="videoPreviewWrap" class="theater-screen-wrap">
+            <video id="nativeStoryVideo" controls playsinline preload="metadata" hidden></video>
+            <canvas id="demoPreviewCanvas" width="540" height="960"></canvas>
+            <div id="theaterIdleOverlay" class="theater-idle">
+              <div class="theater-idle-icon">🎬</div>
+              <div class="theater-idle-title" id="theaterStoryTitle">Truyện ngắn 2D Anime</div>
+              <div class="theater-idle-sub" id="theaterStorySub"></div>
+            </div>
+          </div>
+
+          <div class="theater-controls">
+            <button class="btn btn-ceo theater-play-btn" id="playLiveDemoBtn" onclick="playLiveStoryDemo()">▶️ Phát Video</button>
+            <button class="btn btn-danger theater-play-btn" id="stopLiveDemoBtn" onclick="stopLiveStoryDemo()" style="display:none;">⏹️ Dừng</button>
+            <select id="videoSpeedMode" class="theater-speed-select" aria-label="Tốc độ phát">
+              <option value="1.0" selected>1.0x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2.0">2.0x</option>
+            </select>
+            <button class="btn theater-dl-btn" id="downloadMp4Btn" onclick="downloadCurrentStoryMp4()" title="Tải MP4">⬇️ Tải MP4</button>
+          </div>
+          <div id="videoRenderStatus" class="theater-status"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <div id="toast"></div>
+
+  <!-- Kết nối file JS riêng -->
+  <script type="module" src="./main.js"></script>
+<dialog id="environmentSettings" style="border:1px solid #64748b;border-radius:16px;background:#172235;color:white;padding:24px;min-width:280px">
+  <h3>Thời tiết và ngày đêm</h3>
+  <p><label>Thời tiết <select id="envWeather">
+    <option value="auto">Tự động</option><option value="sunny">Nắng</option>
+    <option value="windy">Gió</option><option value="rain">Mưa</option><option value="snow">Tuyết</option>
+  </select></label></p>
+  <p><label>Thời gian <select id="envTime">
+    <option value="auto">Giờ thực</option><option value="day">Ban ngày</option>
+    <option value="night">Ban đêm</option><option value="custom">Giờ tùy chọn</option>
+  </select></label></p>
+  <p><label>Giờ tùy chọn <input id="envHour" type="time" value="12:00"></label></p>
+  <button class="btn" onclick="applyEnvironment()">Áp dụng</button>
+  <button class="btn" onclick="document.getElementById('environmentSettings').close()">Đóng</button>
+</dialog>
+</body>
+</html>
