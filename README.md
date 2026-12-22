@@ -2,7 +2,7 @@
 
 Studio sản xuất truyện ngắn và video, có văn phòng 3D để theo dõi nhân sự mô phỏng. Người vận hành tải MP4 về máy và tự đăng lên nền tảng mình chọn.
 
-![Mô tả ảnh](./images/demo.jpg)
+![Mô tả ảnh](./truyen-ngan-ai-studio/images/demo.jpg)
 ## Luồng hoạt động
 
 1. Worker tạo kịch bản khi hàng chờ còn chỗ.
