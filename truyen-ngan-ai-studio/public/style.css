@@ -378,6 +378,24 @@ body {
   background: rgba(2, 6, 23, 0.2);
 }
 .toolbar-group-admin { margin-left: auto; }
+.drone-hud {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 9px 16px;
+  border: 1px solid #fb7185;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #fecdd3;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  pointer-events: none;
+}
+.drone-hud[hidden] { display: none; }
+
+/* Ẩn toàn bộ thanh công cụ & nút bấm giao diện khi quay drone vlog */
+.ui-hidden { display: none !important; }
 @media (max-width: 1480px) {
   #topbar { flex-wrap: wrap; border-radius: 18px; }
   .brand small { display: none; }

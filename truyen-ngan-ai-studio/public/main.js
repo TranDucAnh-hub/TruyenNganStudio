@@ -4,6 +4,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { DRONE_DURATION, DRONE_WAYPOINTS, droneProgress, droneLabelAt, droneFocusRadius } from './drone-flight.mjs';
+import { createDroneVisibility } from './drone-visibility.mjs';
+import { createDroneTitles } from './drone-titles.mjs';
 import {
   PhysicsWorld, RigidBody, SpringDamper,
   VehicleSuspension, TreeCanopyPhysics, BallisticFountain
@@ -352,17 +355,164 @@ controls.target.set(0, 2.2, 2);
 let camGoalPos = null;
 let camGoalTarget = null;
 controls.addEventListener('start', () => {
+  if (droneFlight.active) stopDroneFlight();
   camGoalPos = null;
   camGoalTarget = null;
 });
 
 renderer.domElement.addEventListener('pointerdown', () => {
+  if (droneFlight.active) stopDroneFlight();
   camGoalPos = null;
   camGoalTarget = null;
 });
 function moveCameraSmooth(posArr, targetArr) {
+  if (droneFlight.active) stopDroneFlight();
   camGoalPos = new THREE.Vector3(...posArr);
   camGoalTarget = new THREE.Vector3(...targetArr);
+}
+
+// Đường bay khép kín qua ga, hội trường, trụ sở và nhà xe.
+const dronePoints = DRONE_WAYPOINTS.slice(0, -1);
+const dronePositionCurve = new THREE.CatmullRomCurve3(dronePoints.map(p => new THREE.Vector3(...p.position)), true);
+const droneTargetCurve = new THREE.CatmullRomCurve3(dronePoints.map(p => new THREE.Vector3(...p.target)), true);
+const droneFlight = { active: false, startedAt: 0, recorder: null, elapsed: 0, complete: false };
+const droneVisibility = createDroneVisibility(scene, THREE);
+let droneTitles = null;
+
+function updateDroneUI(message = '') {
+  if (message && droneFlight.lastMessage === message) return;
+  droneFlight.lastMessage = message;
+  const button = document.getElementById('droneBtn');
+  const hud = document.getElementById('droneHud');
+  if (button) {
+    button.classList.toggle('active', droneFlight.active);
+    button.textContent = droneFlight.active ? '■ Dừng drone' : '🚁 Drone vlog';
+  }
+  if (hud) {
+    hud.hidden = !droneFlight.active;
+    if (message) hud.textContent = message;
+  }
+}
+
+// Ẩn / hiện toàn bộ thanh công cụ và nút bấm giao diện khi quay drone vlog
+const UI_HIDDEN_IDS = [
+  'studioHeader', 'headerShell', 'topbar', 'camDock', 'droneHud',
+  'transferPanel', 'ceoOverlay', 'cctvPanel'
+];
+
+function hideStudioUI() {
+  UI_HIDDEN_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('ui-hidden');
+  });
+}
+
+function showStudioUI() {
+  UI_HIDDEN_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('ui-hidden');
+  });
+}
+
+function startDroneFlight() {
+  if (droneFlight.active) return;
+  activeCCTVCamId = null;
+  document.getElementById('cctvHud')?.classList.remove('is-active');
+  setFloorCutaway('all');
+  camGoalPos = camGoalTarget = null;
+  controls.enabled = false;
+  droneFlight.active = true;
+  droneFlight.elapsed = 0;
+  droneFlight.complete = false;
+  droneVisibility.start();
+  if (!droneTitles) droneTitles = createDroneTitles(THREE);
+  hideStudioUI();
+  camera.position.copy(dronePositionCurve.getPoint(0));
+  controls.target.copy(droneTargetCurve.getPoint(0));
+  camera.lookAt(controls.target);
+  droneVisibility.update(camera.position, controls.target, droneFocusRadius(0));
+  // Prepare a black opening frame before capturing the canvas.
+  renderer.render(scene, camera);
+  droneTitles.render(renderer, 0);
+  droneFlight.startedAt = performance.now();
+  let stream;
+  try {
+    if (!renderer.domElement.captureStream || !window.MediaRecorder) throw new Error('unsupported');
+    stream = renderer.domElement.captureStream(60);
+    const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
+      .find(type => MediaRecorder.isTypeSupported(type));
+    const recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 15000000 });
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      stream.getTracks().forEach(track => track.stop());
+      if (!chunks.length) { showToast('Không có dữ liệu video drone.'); return; }
+      const type = recorder.mimeType || chunks[0].type || 'video/webm';
+      const url = URL.createObjectURL(new Blob(chunks, { type }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Drone-Vlog-${new Date().toISOString().replace(/[:.]/g, '-')}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showToast('Đã tạo video drone để tải xuống.');
+    };
+    recorder.onerror = () => {
+      showToast('Có lỗi khi ghi video drone.');
+      if (droneFlight.recorder === recorder) stopDroneFlight();
+    };
+    recorder.start(1000);
+    droneFlight.recorder = recorder;
+  } catch {
+    stream?.getTracks().forEach(track => track.stop());
+    droneFlight.recorder = null;
+    showToast('Trình duyệt không hỗ trợ ghi video 3D. Drone vẫn sẽ bay.');
+  }
+  updateDroneUI(droneFlight.recorder ? '● DRONE REC' : 'DRONE');
+}
+
+function stopDroneFlight() {
+  if (!droneFlight.active) return;
+  droneFlight.active = false;
+  droneVisibility.stop();
+  renderer.shadowMap.needsUpdate = true;
+  controls.enabled = true;
+  setFloorCutaway('all');
+  const recorder = droneFlight.recorder;
+  droneFlight.recorder = null;
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  showStudioUI();
+  updateDroneUI();
+}
+
+window.toggleDroneFlight = () => droneFlight.active ? stopDroneFlight() : startDroneFlight();
+
+// Nhấn Esc để khôi phục giao diện điều khiển (và dừng drone nếu đang bay)
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    showStudioUI();
+    if (droneFlight.active) stopDroneFlight();
+  }
+});
+
+function updateDroneFlight() {
+  if (!droneFlight.active) return;
+  const elapsed = (performance.now() - droneFlight.startedAt) / 1000;
+  droneFlight.elapsed = Math.min(DRONE_DURATION, elapsed);
+  const progress = droneProgress(elapsed);
+  const segment = Math.floor(progress * dronePoints.length);
+  let floor = 'all';
+  for (let i = Math.min(segment, dronePoints.length - 1); i >= 0; i--) {
+    if (dronePoints[i].floor) { floor = dronePoints[i].floor; break; }
+  }
+  if (floorViewMode !== floor) setFloorCutaway(floor);
+  camera.position.copy(dronePositionCurve.getPoint(progress));
+  controls.target.copy(droneTargetCurve.getPoint(progress));
+  camera.lookAt(controls.target);
+  droneVisibility.update(camera.position, controls.target, droneFocusRadius(progress));
+  const remaining = Math.max(0, Math.ceil(DRONE_DURATION - elapsed));
+  const label = droneLabelAt(progress);
+  updateDroneUI(`${droneFlight.recorder ? '● REC' : 'DRONE'} • ${label}${label ? ' • ' : ''}${remaining}s`);
+  if (elapsed >= DRONE_DURATION) droneFlight.complete = true;
 }
 
 // =========================================================================
@@ -7543,6 +7693,7 @@ window.toggleHeaderCollapsed = (forceCollapse) => {
   shell.classList.toggle('is-collapsed', nextCollapsed);
 };
 window.toggleFloor2 = () => {
+  if (droneFlight.active) stopDroneFlight();
   if (floorViewMode === 'floor1') {
     setFloorCutaway('all');
     showToast('🏛️ Đã khôi phục <b>Tầng 2 &amp; Mái</b> hội tụ từ cát bụi!');
@@ -7657,6 +7808,7 @@ function renderCCTVList() {
 window.viewCCTVCamera = (camId) => {
   const cam = cctvCamMap[camId];
   if (!cam) return;
+  if (droneFlight.active) stopDroneFlight();
   activeCCTVCamId = camId;
   setFloorCutaway(cam.floorMode || 'all');
   moveCameraSmooth(cam.pos, cam.lookAt);
@@ -7677,6 +7829,7 @@ window.exitCCTVView = () => {
 };
 
 window.setCam = (v, btn) => {
+  if (droneFlight.active) stopDroneFlight();
   activeCCTVCamId = null;
   const hud = document.getElementById('cctvHud');
   if (hud) hud.classList.remove('is-active');
@@ -11025,6 +11178,7 @@ function animate() {
   }
 
   // 1. Chuyển cảnh Camera mượt mà
+  updateDroneFlight();
   if (camGoalPos && camGoalTarget) {
     const k = 1 - Math.exp(-5.5 * dt);
     camera.position.lerp(camGoalPos, k);
@@ -12684,10 +12838,15 @@ const gateHasTraffic =
     }
   }
 
-  controls.update();
+  if (!droneFlight.active) controls.update();
   animate._shadowTick = (animate._shadowTick || 0) + 1;
   if (animate._shadowTick % 12 === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
+  if (droneFlight.active) {
+    droneTitles.render(renderer, droneFlight.elapsed);
+    // Stop after the final black frame has been drawn.
+    if (droneFlight.complete) stopDroneFlight();
+  }
   _warmedUp3D = true;
 }
 
@@ -12732,21 +12891,24 @@ async function loadZaloReportConfig() {
     const cidEl = document.getElementById('ceoZaloChatId');
     const autoEl = document.getElementById('ceoAutoZalo');
     const statusEl = document.getElementById('zaloSendStatus');
-    if (cidEl && cfg.chatId) cidEl.value = cfg.chatId;
+    savedZaloChatId = cfg.chatId || '';
+    if (cidEl) cidEl.value = savedZaloChatId;
     if (autoEl) autoEl.checked = Boolean(cfg.autoSend);
-    if (tokEl && cfg.hasToken) tokEl.placeholder = '•••••••••••• (Đã lưu Bot Token)';
+    if (tokEl && cfg.hasToken) tokEl.placeholder = 'Đã lưu Zalo Bot Token';
     if (statusEl && cfg.hasToken && cfg.chatId) statusEl.innerText = '✅ Đã sẵn sàng gửi qua Zalo Bot!';
   } catch {}
 }
 
 let zaloChatPollInterval = null;
+let savedZaloChatId = '';
 
 window.fetchZaloBotChatId = async () => {
   const botToken = document.getElementById('ceoZaloBotToken')?.value.trim() || '';
   const cidEl = document.getElementById('ceoZaloChatId');
   const statusEl = document.getElementById('zaloSendStatus');
   if (zaloChatPollInterval) { clearInterval(zaloChatPollInterval); zaloChatPollInterval = null; }
-  if (statusEl) statusEl.innerText = '⏳ Đang lắng nghe (60s)... Hãy nhắn 1 chữ mới (VD: ok) vào Bot trên Zalo!';
+  if (botToken && !await window.saveZaloReportConfig()) return;
+  if (statusEl) statusEl.innerText = '⏳ Đang lắng nghe tối đa 60 giây. Hãy nhắn một tin mới cho Bot trên Zalo.';
   try {
     const r = await fetch('/api/reports/zalo-get-chat-id', {
       method: 'POST',
@@ -12764,12 +12926,13 @@ window.fetchZaloBotChatId = async () => {
       try {
         const cr = await fetch('/api/reports/zalo-config');
         const cfg = await cr.json();
-        if (cfg.chatId && !cfg.polling) {
+        if (cfg.foundChatId && !cfg.polling) {
           clearInterval(zaloChatPollInterval);
           zaloChatPollInterval = null;
-          if (cidEl) cidEl.value = cfg.chatId;
-          if (statusEl) statusEl.innerText = `✅ Đã lấy được Chat ID: ${cfg.chatId}${cfg.senderName ? ` (${cfg.senderName})` : ''}`;
-          showToast(`🤖 Đã tự động lấy Chat ID: <b>${escapeHtml(cfg.chatId)}</b>`);
+          if (cidEl) cidEl.value = cfg.foundChatId;
+          savedZaloChatId = cfg.foundChatId;
+          if (statusEl) statusEl.innerText = `✅ Đã lấy và lưu Chat ID: ${cfg.foundChatId}${cfg.senderName ? ` (${cfg.senderName})` : ''}`;
+          showToast(`🤖 Đã lưu Chat ID: <b>${escapeHtml(cfg.foundChatId)}</b>`);
         } else if (!cfg.polling && cfg.pollError) {
           clearInterval(zaloChatPollInterval);
           zaloChatPollInterval = null;
@@ -12798,23 +12961,27 @@ window.saveZaloReportConfig = async () => {
     });
     const data = await r.json();
     if (r.ok && data.ok) {
+      savedZaloChatId = chatId;
       document.getElementById('ceoZaloBotToken').value = '';
       document.getElementById('ceoZaloTokenPin').value = '';
       if (statusEl) statusEl.innerText = '✅ Đã lưu cấu hình Zalo Bot!';
       showToast('💾 Đã lưu cấu hình Zalo Bot!');
+      return true;
     } else if (statusEl) {
       statusEl.innerText = `❌ ${data.error || 'Không lưu được cấu hình Zalo Bot'}`;
     }
   } catch {
     if (statusEl) statusEl.innerText = '❌ Lỗi kết nối server khi lưu cấu hình Zalo Bot.';
   }
+  return false;
 };
 
 window.sendDailyReportZalo = async (isAuto = false) => {
   const statusEl = document.getElementById('zaloSendStatus');
   if (statusEl && !isAuto) statusEl.innerText = '⏳ Đang gửi báo cáo qua Zalo Bot...';
-  const botToken = document.getElementById('ceoZaloBotToken')?.value.trim() || '';
   const chatId = document.getElementById('ceoZaloChatId')?.value.trim() || '';
+  const botToken = document.getElementById('ceoZaloBotToken')?.value.trim() || '';
+  if ((botToken || chatId !== savedZaloChatId) && !await window.saveZaloReportConfig()) return;
   try {
     const cleanStories = STORIES.map(s => ({
       id: s.id, title: s.title, genre: s.genre, stage: s.stage, status: s.status, qaScore: s.qaScore
@@ -12826,8 +12993,6 @@ window.sendDailyReportZalo = async (isAuto = false) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        botToken,
-        chatId,
         stories: cleanStories,
         employees: cleanEmployees,
         reportsLog: reportsLog.slice(0, 15),

@@ -79,7 +79,7 @@
         <div class="toolbar-group" aria-label="Hiển thị và camera">
           <button class="btn active" id="f2Btn" onclick="toggleFloor2()">🏢 Tầng 2: HIỆN</button>
           <button class="btn" id="bubbleBtn" onclick="toggleBubbles()">💬 Thoại</button>
-          <button class="btn" id="cctvBtn" onclick="toggleCCTVPanel()">📹 CCTV</button>
+          <button class="btn active" id="cctvBtn" onclick="toggleCCTVPanel()">📹 CCTV</button>
           <button class="btn active" id="otBtn" onclick="toggleOvertimeMode()" title="Bật/tắt chế độ tăng ca buổi tối">💼 Tăng ca tối: BẬT</button>
         </div>
         <div class="toolbar-group toolbar-group-admin" aria-label="Quản trị">
@@ -89,6 +89,8 @@
       </div>
     </div>
   </div>
+
+  <div id="droneHud" class="drone-hud" hidden aria-live="polite">● DRONE REC</div>
 
   <!-- NÚT MỞ NHANH BẢNG ĐIỀU PHỐI KHI THU GỌN -->
   <button id="panelLauncher" class="glass-pill-launcher" onclick="toggleControlPanel(true)" title="Mở cửa sổ điều phối">
@@ -204,6 +206,8 @@
 <!-- NÚT GÓC NHÌN THU GỌN Ở GÓC DƯỚI PHẢI -->
 <div id="camDock">
   <div id="camBar" class="liquid-glass">
+    <button class="btn" id="droneBtn" onclick="toggleDroneFlight()" title="Ghi vlog 2 phút với mở màn và kết thúc mờ dần">🚁 Drone vlog</button>
+    <span class="bar-divider"></span>
     <button class="btn active" onclick="setCam('overview', this)">Toàn cảnh</button>
     <button class="btn" onclick="setCam('city', this)">🏙️ Hà Đông • Phố Xốm</button>
     <button class="btn" onclick="setCam('downtown', this)">🌉 Kênh Phú Lãm</button>
@@ -475,20 +479,20 @@
             </div>
             <div style="background:rgba(15,23,42,0.65);border:1px solid rgba(14,165,233,0.32);border-radius:12px;padding:12px;margin-bottom:12px;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-                <b style="color:#0ea5e9;font-size:13px;">🤖 Gửi Báo cáo cuối ngày qua Telegram Bot</b>
+                <b style="color:#0ea5e9;font-size:13px;">🤖 Gửi báo cáo cuối ngày qua Zalo Bot</b>
                 <label style="font-size:12px;color:#cbd5e1;display:flex;align-items:center;gap:6px;cursor:pointer;">
                   <input type="checkbox" id="ceoAutoZalo" /> Tự động gửi cuối ngày (17:30 giờ thực tế hằng ngày)
                 </label>
               </div>
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:8px;">
-                <input id="ceoZaloBotToken" type="password" autocomplete="new-password" placeholder="Token Telegram mới, nếu cần đổi" style="padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:#0f172a;color:#f8fafc;font-size:12px;" />
+                <input id="ceoZaloBotToken" type="password" autocomplete="new-password" placeholder="Zalo Bot Token, chỉ nhập khi lưu hoặc đổi" style="padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:#0f172a;color:#f8fafc;font-size:12px;" />
                 <input id="ceoZaloTokenPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Mã 4 số khi đổi token" />
           <input id="ceoZaloChatId" placeholder="Chat ID (nhắn 1 tin cho Bot rồi bấm Tự lấy Chat ID)" style="padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:#0f172a;color:#f8fafc;font-size:12px;" />
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <button class="btn" onclick="fetchZaloBotChatId()">🔍 Tự lấy Chat ID</button>
                 <button class="btn" onclick="saveZaloReportConfig()">💾 Lưu cấu hình Bot</button>
-                <button class="btn" style="background:#0284c7;color:#fff;border-color:#38bdf8;" onclick="sendDailyReportZalo(false)">💬 Gửi báo cáo Telegram ngay</button>
+                <button class="btn" style="background:#0284c7;color:#fff;border-color:#38bdf8;" onclick="sendDailyReportZalo(false)">💬 Gửi báo cáo Zalo ngay</button>
                 <span id="zaloSendStatus" style="font-size:12px;color:#94a3b8;"></span>
               </div>
             </div>

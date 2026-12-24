@@ -52,6 +52,12 @@ Chạy `npm test` để kiểm tra lưu trữ giữa tiến trình, hoàn tác v
 
 ## Giao diện và video
 
+### Drone vlog 3D
+
+Sau khi bật đèn ở màn hình intro, chọn **🚁 Drone vlog** trên thanh công cụ. Video dài 2 phút, gồm 6 giây mở màn và 6 giây kết thúc. Tiêu đề và hình ảnh mờ dần khi mở màn và kết thúc. Drone bay qua ga, hội trường, ba tầng trụ sở và nhà xe, kết hợp góc toàn cảnh với góc giới thiệu từng khu vực. Camera tự mở tầng khi giới thiệu nội thất. Trong lúc quay, phần bề mặt chắn vùng nhìn về điểm lấy nét được tạm ẩn và tự hiện lại khi góc nhìn thay đổi hoặc chuyến bay kết thúc. Khi bay xong hoặc bấm **Dừng drone**, trình duyệt tải video xuống. Dừng sớm, kéo cảnh 3D hoặc chọn camera khác sẽ lưu đoạn đã quay ngay lúc đó.
+
+Video ghi riêng khung hình 3D, không gồm thanh công cụ hay âm thanh. Định dạng phụ thuộc trình duyệt, thường là WebM. Nếu trình duyệt không hỗ trợ ghi, drone vẫn bay và hiển thị thông báo. Giữ tab mở trong lúc quay để tránh trình duyệt giảm tốc độ khung hình.
+
 Intro chờ người dùng bật đèn hoặc kéo dây. Header hiển thị giờ Việt Nam theo đồng hồ máy. Bảng CEO có các nhóm chức năng đồng đều và hỗ trợ giảm chuyển động theo cài đặt hệ điều hành.
 
 Video mới dùng nhân vật 3D cách điệu dựng bằng các khối hình học, chiếu thành ảnh trong suốt để ghép với bối cảnh 2D. Biểu cảm thay đổi theo nhóm cảm xúc, có chuyển động máy quay nhẹ và chuyển cảnh mờ. Chưa có nhân vật 3D có khớp hoặc diễn hoạt theo từng lời thoại. Phụ đề được lưu riêng dưới dạng SRT. TTS hoặc dựng cảnh lỗi sẽ thử lại theo giới hạn của worker. Trình phát MP4 có thanh tua và điều chỉnh tốc độ. Bản video cũ không tự dựng lại. Trong bảng CEO, chọn Dựng lại hình ảnh trên thẻ truyện để tạo bản MP4 mới từ âm thanh hiện có. Video gốc được giữ nguyên. Thời điểm chia cảnh của bản dựng lại được ước lượng theo độ dài lời thoại, vì vậy cần kiểm tra đồng bộ trước khi đăng. Bản dựng mặc định 1920 × 1080 ở 24 fps. Có thể đổi bằng DEFAULT_WIDTH, DEFAULT_HEIGHT và DEFAULT_FPS trong môi trường chạy.
@@ -66,6 +72,8 @@ Video mới dùng nhân vật 3D cách điệu dựng bằng các khối hình h
 
 Có thể dựng lại một truyện từ dòng lệnh bằng `node tools/video/rebuild-video.js TN-2026-13`. Công cụ cập nhật liên kết video trong cơ sở dữ liệu sau khi kiểm tra MP4 thành công.
 
-## Báo cáo Telegram
+## Báo cáo Zalo Bot
 
-Cấu hình token mặc định bằng `TELEGRAM_BOT_TOKEN` trong `.env`. Đăng nhập CEO, mở Báo cáo và lưu Chat ID hoặc dùng chức năng lấy Chat ID sau khi nhắn cho bot. Đổi token trong giao diện cần mã 2681. Bật gửi tự động sau khi xác nhận Chat ID. Mã 4 số chỉ phù hợp cho sử dụng cục bộ, nên thay bằng cơ chế xác thực mạnh hơn nếu mở ra mạng. Không đưa token vào Git. Token đã chia sẻ trong cuộc trò chuyện nên được thu hồi và cấp lại qua BotFather.
+Đăng nhập CEO, mở Báo cáo, nhập Zalo Bot Token và Chat ID rồi lưu. Khi nhập hoặc đổi token, dùng mã 2681. Có thể dùng nút Tự lấy Chat ID để chờ tối đa 60 giây và nhắn một tin mới cho bot. Chức năng này cần bot chưa cấu hình webhook. Lần sau có thể gửi ngay bằng cấu hình đã lưu. Có thể đặt `ZALO_BOT_TOKEN` và `ZALO_BOT_CHAT_ID` trong `.env`.
+
+Bật và lưu tùy chọn tự động để máy chủ gửi lúc 17:30 giờ Việt Nam hằng ngày. Máy chủ cần đang chạy. Nếu gửi lỗi, hệ thống thử lại mỗi phút đến 17:59 và ghi ngày sau khi gửi thành công. Báo cáo tự động dùng dữ liệu đã lưu gần nhất. Cấu hình Telegram cũ cần được nhập lại bằng token và Chat ID của Zalo. Không đưa token vào Git. Mã 4 số chỉ phù hợp cho sử dụng cục bộ, nên dùng cơ chế xác thực mạnh hơn nếu mở ra mạng.

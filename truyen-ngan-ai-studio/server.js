@@ -1821,7 +1821,7 @@ const ALLOWED_ZALO_HOSTS = new Set(['bot-api.zaloplatforms.com']);
 const ALLOWED_ZALO_METHODS = new Set(['sendMessage', 'getUpdates', 'deleteWebhook']);
 
 // 8. API Zalo Bot Manager (bot-api.zaloplatforms.com - miễn phí, không cần GPKD)
-function postZaloBotApi(botToken, method, payload = {}, host = 'bot-api.zaloplatforms.com', socketTimeoutMs = 20000) {
+function postZaloBotApi(botToken, method, payload = {}, host = 'bot-api.zaloplatforms.com', socketTimeoutMs = 60000) {
   return new Promise((resolve, reject) => {
     const cleanToken = String(botToken || '').replace(/\s+/g, '');
     if (!/^[a-zA-Z0-9:_-]{10,128}$/.test(cleanToken)) {
@@ -1836,7 +1836,7 @@ function postZaloBotApi(botToken, method, payload = {}, host = 'bot-api.zaloplat
     const bodyStr = JSON.stringify(payload);
     const req = https.request(
       {
-        hostname: 'api.telegram.org',
+        hostname: host,
         path: `/bot${cleanToken}/${method}`,
         method: 'POST',
         headers: {
@@ -1858,6 +1858,8 @@ function postZaloBotApi(botToken, method, payload = {}, host = 'bot-api.zaloplat
         });
       }
     );
+    const deadline = setTimeout(() => req.destroy(new Error('Zalo Bot API quá thời gian chờ')), socketTimeoutMs);
+    req.on('close', () => clearTimeout(deadline));
     req.on('error', reject);
     req.on('timeout', () => req.destroy(new Error('Zalo Bot API timeout')));
     req.write(bodyStr);
@@ -1921,7 +1923,10 @@ async function startBackgroundChatIdPoll(token) {
     while (Date.now() < deadline && zaloChatPollState.active) {
       for (const host of ['bot-api.zaloplatforms.com']) {
         try {
-          const { data } = await postZaloBotApi(token, 'getUpdates', { timeout: '8' }, host, 14000);
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) break;
+          const seconds = Math.min(8, Math.max(1, Math.floor(remaining / 1000) - 1));
+          const { data } = await postZaloBotApi(token, 'getUpdates', { timeout: String(seconds) }, host, Math.min(remaining, 14000));
           if (data && data.ok && data.result) {
             const list = Array.isArray(data.result) ? data.result : [data.result];
             for (let i = list.length - 1; i >= 0; i--) {
@@ -1932,7 +1937,11 @@ async function startBackgroundChatIdPoll(token) {
                 const foundId = String(cid);
                 const sName = msg?.from?.display_name || msg?.from?.name || msg?.chat?.title || '';
                 const cfg = getStateValue('zaloBotConfig') || {};
-                setStateValue('zaloBotConfig', { ...cfg, provider: 'telegram', botToken: token, chatId: foundId, autoSend: cfg.provider === 'telegram' && Boolean(cfg.autoSend) });
+                if (configuredBotToken(cfg) !== token) {
+                  zaloChatPollState = { active: false, chatId: '', senderName: '', error: 'Cấu hình Bot đã thay đổi.' };
+                  return;
+                }
+                setStateValue('zaloBotConfig', { ...cfg, provider: 'zalo', botToken: token, chatId: foundId });
                 saveDB();
                 zaloChatPollState = { active: false, chatId: foundId, senderName: sName, error: '' };
                 return;
@@ -1963,21 +1972,23 @@ app.get('/api/reports/zalo-config', requireCeoAuth, (req, res) => {
   const cfg = getStateValue('zaloBotConfig') || {};
   res.json({
     ok: true,
-    chatId: (cfg.provider === 'telegram' ? cfg.chatId : '') || zaloChatPollState.chatId || process.env.TELEGRAM_BOT_CHAT_ID || '',
-    autoSend: cfg.provider === 'telegram' && Boolean(cfg.autoSend),
+    chatId: (cfg.provider === 'zalo' ? cfg.chatId : '') || process.env.ZALO_BOT_CHAT_ID || '',
+    autoSend: cfg.provider === 'zalo' && Boolean(cfg.autoSend),
     hasToken: Boolean(configuredBotToken(cfg)),
     polling: zaloChatPollState.active,
+    foundChatId: zaloChatPollState.chatId || '',
     senderName: zaloChatPollState.senderName || '',
     pollError: zaloChatPollState.error || '',
   });
 });
 
 const TOKEN_PIN_HASH = '45614290270f9909ee6ffe6f52ae5f8360be81fec6d3868d8022e2d200be3de4';
-function validTelegramToken(value) {
-  return /^\d{6,15}:[A-Za-z0-9_-]{25,100}$/.test(String(value || '').trim());
+function validZaloToken(value) {
+  return /^[a-zA-Z0-9:_-]{10,128}$/.test(String(value || '').trim());
 }
 function configuredBotToken(cfg = {}) {
-  return cfg.provider === 'telegram' && validTelegramToken(cfg.botToken) ? cfg.botToken : (process.env.TELEGRAM_BOT_TOKEN || '');
+  if (cfg.provider === 'zalo' && validZaloToken(cfg.botToken)) return cfg.botToken;
+  return validZaloToken(process.env.ZALO_BOT_TOKEN) ? process.env.ZALO_BOT_TOKEN.trim() : '';
 }
 function verifyTokenPin(pin) {
   const digest = crypto.createHash('sha256').update(String(pin || '')).digest();
@@ -1985,15 +1996,16 @@ function verifyTokenPin(pin) {
 }
 app.post('/api/reports/zalo-config', requireCeoAuth, (req, res) => {
   const { botToken, chatId, autoSend, tokenPin } = req.body || {};
-  const prev = getStateValue('zaloBotConfig') || {};
-  if (botToken && (!verifyTokenPin(tokenPin) || !validTelegramToken(botToken))) {
+  const stored = getStateValue('zaloBotConfig') || {};
+  const prev = stored.provider === 'zalo' ? stored : {};
+  if (botToken && (!verifyTokenPin(tokenPin) || !validZaloToken(botToken))) {
     return res.status(403).json({ ok: false, error: 'Token hoặc mã xác thực không hợp lệ.' });
   }
   const next = {
     botToken: botToken ? String(botToken).trim() : (prev.botToken || ''),
     chatId: String(chatId ?? prev.chatId ?? '').trim(),
-    provider: 'telegram',
-    autoSend: typeof autoSend === 'boolean' ? autoSend : Boolean(prev.provider === 'telegram' && prev.autoSend),
+    provider: 'zalo',
+    autoSend: typeof autoSend === 'boolean' ? autoSend : Boolean(prev.autoSend),
   };
   setStateValue('zaloBotConfig', next);
   saveDB();
@@ -2006,7 +2018,7 @@ app.post('/api/reports/zalo-get-chat-id', requireCeoAuth, async (req, res) => {
   if (!token) {
     return res.status(400).json({ ok: false, error: 'Vui lòng nhập Bot Token trước.' });
   }
-  const next = { ...cfg, botToken: token };
+  const next = { ...(cfg.provider === 'zalo' ? cfg : {}), provider: 'zalo', botToken: token };
   setStateValue('zaloBotConfig', next);
   saveDB();
 
@@ -2019,7 +2031,7 @@ app.post('/api/reports/send-zalo', requireCeoAuth, async (req, res) => {
     const cfg = getStateValue('zaloBotConfig') || {};
     const body = req.body || {};
     const token = String(configuredBotToken(cfg)).trim();
-    const chatId = String(body.chatId || cfg.chatId || process.env.TELEGRAM_BOT_CHAT_ID || '').trim();
+    const chatId = String(body.chatId || (cfg.provider === 'zalo' ? cfg.chatId : '') || process.env.ZALO_BOT_CHAT_ID || '').trim();
 
     if (!token || !chatId) {
       return res.status(400).json({
@@ -2047,29 +2059,41 @@ app.post('/api/reports/send-zalo', requireCeoAuth, async (req, res) => {
   }
 });
 
-// === BỘ LẬP LỊCH TỰ ĐỘNG GỬI BÁO CÁO ZALO LÚC 17:30 GIỜ THỰC TẾ HẰNG NGÀY ===
-let lastZaloAutoDate = '';
-setInterval(async () => {
+// Gửi từ máy chủ, kể cả khi bảng CEO đã đóng.
+let zaloAutoInFlight = false;
+let zaloAutoRetryAfter = 0;
+async function checkZaloAutoReport() {
   try {
-    const nowVn = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
-    const hh = nowVn.getHours();
-    const mm = nowVn.getMinutes();
-    const todayKey = `${nowVn.getFullYear()}-${nowVn.getMonth() + 1}-${nowVn.getDate()}`;
-    if (hh === 17 && mm === 30 && lastZaloAutoDate !== todayKey) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date()).map(p => [p.type, p.value]));
+    const todayKey = `${parts.year}-${parts.month}-${parts.day}`;
+    if (parts.hour === '17' && Number(parts.minute) >= 30 && !zaloAutoInFlight &&
+        Date.now() >= zaloAutoRetryAfter && getStateValue('zaloAutoLastDate') !== todayKey) {
       const cfg = getStateValue('zaloBotConfig') || {};
       const token = String(configuredBotToken(cfg)).trim();
-      const chatId = String((cfg.provider === 'telegram' ? cfg.chatId : '') || process.env.TELEGRAM_BOT_CHAT_ID || '').trim();
-      if (cfg.provider === 'telegram' && cfg.autoSend && token && chatId) {
-        lastZaloAutoDate = todayKey;
-        const { text } = formatZaloReportText({});
-        await postZaloBotApi(token, 'sendMessage', { chat_id: chatId, text });
-        console.log(`[Zalo 17:30] Đã tự động gửi báo cáo cuối ngày tới ${chatId}`);
+      const chatId = String((cfg.provider === 'zalo' ? cfg.chatId : '') || process.env.ZALO_BOT_CHAT_ID || '').trim();
+      if (cfg.provider === 'zalo' && cfg.autoSend && token && chatId) {
+        zaloAutoInFlight = true;
+        try {
+          const { text } = formatZaloReportText({});
+          const { status, data } = await postZaloBotApi(token, 'sendMessage', { chat_id: chatId, text });
+          if (status < 200 || status >= 300 || !data?.ok) throw new Error('Zalo từ chối gửi báo cáo.');
+          setStateValue('zaloAutoLastDate', todayKey);
+          saveDB();
+          console.log('[Zalo] Đã gửi báo cáo tự động.');
+        } finally {
+          zaloAutoInFlight = false;
+          zaloAutoRetryAfter = Date.now() + 60000;
+        }
       }
     }
   } catch (err) {
     console.error('[Zalo 17:30] Lỗi gửi tự động:', err?.message || err);
   }
-}, 25000);
+}
+setInterval(checkZaloAutoReport, 15000).unref();
 
 // ========================================================================
 // AGENT API — Điều khiển & theo dõi Agent tự động
